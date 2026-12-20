@@ -1,0 +1,1007 @@
+/* ORACLE // Full-Bleed Translucent Evangelion UI Radar Console */
+
+.oracle-shell {
+  position: relative;
+  width: 100vw;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--eu-bg);
+  color: var(--eu-ink);
+  font-family: var(--eva-telop), "Barlow Condensed", sans-serif;
+  --oracle-glass: rgba(8, 5, 6, 0.72);
+  --oracle-glass-strong: rgba(8, 5, 6, 0.82);
+  --oracle-glass-hover: rgba(240, 135, 36, 0.16);
+}
+
+.oracle-shell[data-theme="red"] {
+  --oracle-glass: rgba(12, 3, 4, 0.74);
+  --oracle-glass-strong: rgba(12, 3, 4, 0.84);
+  --oracle-glass-hover: rgba(255, 34, 24, 0.18);
+}
+
+.oracle-shell[data-theme="modern"] {
+  --oracle-glass: rgba(12, 12, 16, 0.74);
+  --oracle-glass-strong: rgba(12, 12, 16, 0.86);
+  --oracle-glass-hover: rgba(213, 180, 101, 0.16);
+}
+
+.oracle-shell[data-theme="mono"] {
+  --oracle-glass: rgba(10, 10, 12, 0.76);
+  --oracle-glass-strong: rgba(10, 10, 12, 0.88);
+  --oracle-glass-hover: rgba(255, 255, 255, 0.12);
+}
+
+/* Subtle CRT scanline overlay when halation is enabled */
+.oracle-shell[data-halation="on"]::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 60;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0) 0px,
+    rgba(0, 0, 0, 0) 2px,
+    rgba(0, 0, 0, 0.12) 3px
+  );
+  opacity: 0.42;
+}
+
+.oracle-shell[data-theme="mono"]::after,
+.oracle-shell[data-halation="off"]::after {
+  display: none;
+}
+
+/* Full-bleed edge-to-edge radar viewport */
+.oracle-viewport-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  background: #060405;
+  user-select: none;
+}
+
+.oracle-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.oracle-canvas.is-dragging {
+  cursor: grabbing;
+}
+
+/* Subtle tactical reticle corners */
+.oracle-corner {
+  position: fixed;
+  width: 22px;
+  height: 22px;
+  pointer-events: none;
+  z-index: 5;
+  border-color: var(--eu-accent);
+  opacity: 0.72;
+}
+.oracle-corner-tl { top: 66px; left: 10px; border-top: 2px solid; border-left: 2px solid; }
+.oracle-corner-tr { top: 66px; right: 10px; border-top: 2px solid; border-right: 2px solid; }
+.oracle-corner-bl { bottom: 10px; left: 10px; border-bottom: 2px solid; border-left: 2px solid; }
+.oracle-corner-br { bottom: 10px; right: 10px; border-bottom: 2px solid; border-right: 2px solid; }
+
+/* Shared glass surface */
+.oracle-glass {
+  background: var(--oracle-glass);
+  backdrop-filter: blur(12px) saturate(1.18);
+  -webkit-backdrop-filter: blur(12px) saturate(1.18);
+  border: 1px solid var(--eu-border);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.42);
+}
+
+.oracle-shell[data-fui] .oracle-glass {
+  border-color: var(--fx-line-2);
+  box-shadow: none;
+}
+
+/* Floating Top Telemetry Bar */
+.oracle-topbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 58px;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 14px;
+  background: var(--oracle-glass-strong);
+  backdrop-filter: blur(14px) saturate(1.2);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  border-bottom: 1.5px solid var(--eu-border);
+}
+
+.oracle-shell[data-fui] .oracle-topbar {
+  border-bottom: 1px solid var(--fx-line-2);
+}
+
+.oracle-topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.oracle-brand-stack {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.05;
+  min-width: 0;
+}
+
+.oracle-brand-title {
+  font-family: var(--eva-display), "League Gothic", sans-serif;
+  font-size: 27px;
+  letter-spacing: 0.08em;
+  color: var(--eu-accent);
+  text-transform: uppercase;
+  text-shadow: var(--eu-glow);
+  white-space: nowrap;
+}
+
+.oracle-shell[data-fui] .oracle-brand-title {
+  font-family: var(--eva-geist), sans-serif;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-shadow: none;
+}
+
+.oracle-brand-sub {
+  font-family: var(--eva-mono), monospace;
+  font-size: 10.5px;
+  letter-spacing: 0.11em;
+  color: var(--eu-muted);
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.oracle-topbar-center {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.oracle-clocks {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 10px;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid var(--eu-border-soft);
+}
+
+.oracle-clock-block {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.05;
+}
+
+.oracle-clock-label {
+  font-family: var(--eva-mono), monospace;
+  font-size: 9.5px;
+  letter-spacing: 0.1em;
+  color: var(--eu-muted);
+  text-transform: uppercase;
+}
+
+.oracle-clock-value {
+  font-family: var(--eva-mono), monospace;
+  font-size: 14.5px;
+  color: var(--eu-ink);
+  letter-spacing: 0.06em;
+  font-variant-numeric: tabular-nums;
+}
+
+.oracle-clock-value.is-accent {
+  color: var(--eu-accent);
+}
+
+.oracle-clock-sep {
+  width: 1px;
+  height: 24px;
+  background: var(--eu-border-soft);
+}
+
+.oracle-seven-seg-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 2px 8px;
+  background: rgba(0, 0, 0, 0.45);
+  border: 1px solid var(--eu-border-soft);
+}
+
+.oracle-seven-seg-svg {
+  height: 20px;
+  width: auto;
+  display: block;
+}
+
+.oracle-topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+}
+
+/* Strictly icon-only button */
+.oracle-icon-only-btn {
+  appearance: none;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--eu-border);
+  background: rgba(0, 0, 0, 0.38);
+  color: var(--eu-ink);
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 120ms ease, color 120ms ease, border-color 120ms ease, transform 80ms ease;
+}
+
+.oracle-icon-only-btn:hover:not(:disabled) {
+  border-color: var(--eu-accent);
+  background: var(--oracle-glass-hover);
+  color: var(--eu-accent);
+}
+
+.oracle-icon-only-btn:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.oracle-icon-only-btn[aria-pressed="true"],
+.oracle-icon-only-btn.is-active {
+  background: var(--eu-accent);
+  color: var(--eu-accent-ink);
+  border-color: var(--eu-accent);
+}
+
+.oracle-icon-only-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+/* Strictly text-only segmented switcher */
+.oracle-seg {
+  display: inline-flex;
+  border: 1px solid var(--eu-border);
+  background: rgba(0, 0, 0, 0.42);
+}
+
+.oracle-shell[data-fui] .oracle-seg {
+  border-color: var(--fx-line-2);
+}
+
+.oracle-seg-btn {
+  appearance: none;
+  border: 0;
+  border-right: 1px solid var(--eu-border-soft);
+  background: transparent;
+  color: var(--eu-muted);
+  height: 32px;
+  padding: 0 10px;
+  font-family: var(--eva-mono), monospace;
+  font-size: 11.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.oracle-seg-btn:last-child {
+  border-right: 0;
+}
+
+.oracle-seg-btn:hover {
+  color: var(--eu-ink);
+  background: var(--oracle-glass-hover);
+}
+
+.oracle-seg-btn[aria-pressed="true"] {
+  background: var(--eu-accent);
+  color: var(--eu-accent-ink);
+  font-weight: 700;
+}
+
+/* Floating Left Command Drawer */
+.oracle-drawer-left {
+  position: fixed;
+  top: 70px;
+  left: 12px;
+  bottom: 12px;
+  width: 284px;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: var(--eu-border) transparent;
+  transition: transform 200ms cubic-bezier(0.23, 1, 0.32, 1), opacity 200ms ease;
+}
+
+.oracle-drawer-left.is-collapsed {
+  transform: translateX(calc(-100% - 24px));
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Floating Right Telemetry Drawer */
+.oracle-drawer-right {
+  position: fixed;
+  top: 70px;
+  right: 12px;
+  bottom: 12px;
+  width: 324px;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: var(--eu-border) transparent;
+  transition: transform 200ms cubic-bezier(0.23, 1, 0.32, 1), opacity 200ms ease;
+}
+
+.oracle-drawer-right.is-collapsed {
+  transform: translateX(calc(100% + 24px));
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Panel Sections inside Floating Drawers */
+.oracle-section {
+  border: 1px solid var(--eu-border-soft);
+  background: rgba(0, 0, 0, 0.28);
+  display: flex;
+  flex-direction: column;
+}
+
+.oracle-shell[data-fui] .oracle-section {
+  border-color: var(--fx-line);
+  background: rgba(24, 24, 27, 0.56);
+}
+
+.oracle-section-head {
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--eu-border-soft);
+  background: rgba(255, 255, 255, 0.04);
+  font-family: var(--eva-telop), sans-serif;
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: var(--eu-accent);
+}
+
+.oracle-section-body {
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Strictly text-only buttons */
+.oracle-btn {
+  appearance: none;
+  border: 1px solid var(--eu-border-soft);
+  background: rgba(0, 0, 0, 0.36);
+  color: var(--eu-ink);
+  min-height: 32px;
+  padding: 5px 8px;
+  font-family: var(--eva-mono), monospace;
+  font-size: 12px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  transition: background 110ms ease, border-color 110ms ease, color 110ms ease, transform 80ms ease;
+}
+
+.oracle-btn:hover:not(:disabled) {
+  border-color: var(--eu-accent);
+  background: var(--oracle-glass-hover);
+  color: var(--eu-accent);
+}
+
+.oracle-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.oracle-btn[aria-pressed="true"],
+.oracle-btn.is-active {
+  background: var(--eu-accent);
+  color: var(--eu-accent-ink);
+  border-color: var(--eu-accent);
+  font-weight: 700;
+}
+
+.oracle-btn-live.is-active {
+  background: var(--eu-mint);
+  border-color: var(--eu-mint);
+  color: #05160c;
+}
+
+.oracle-btn:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+.oracle-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+.oracle-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+.oracle-grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.oracle-grid-5 { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+
+.oracle-field-label {
+  display: block;
+  font-family: var(--eva-mono), monospace;
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--eu-muted);
+  margin-bottom: 4px;
+}
+
+.oracle-field-row {
+  display: grid;
+  grid-template-columns: 1fr 88px;
+  gap: 6px;
+}
+
+.oracle-input,
+.oracle-select {
+  width: 100%;
+  height: 34px;
+  appearance: none;
+  border: 1px solid var(--eu-border);
+  background: rgba(0, 0, 0, 0.55);
+  color: var(--eu-ink);
+  padding: 0 8px;
+  font-family: var(--eva-mono), monospace;
+  font-size: 12.5px;
+  color-scheme: dark;
+  outline: none;
+}
+
+.oracle-input:focus,
+.oracle-select:focus {
+  border-color: var(--eu-accent);
+  box-shadow: var(--eu-glow);
+}
+
+/* Text-only layer toggles */
+.oracle-toggle-row {
+  appearance: none;
+  width: 100%;
+  min-height: 32px;
+  border: 1px solid var(--eu-border-soft);
+  background: rgba(0, 0, 0, 0.32);
+  color: var(--eu-muted);
+  padding: 5px 9px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  font-family: var(--eva-mono), monospace;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-align: left;
+}
+
+.oracle-toggle-row:hover {
+  border-color: var(--eu-accent);
+  color: var(--eu-ink);
+}
+
+.oracle-toggle-row[aria-pressed="true"] {
+  border-color: var(--eu-accent);
+  color: var(--eu-ink);
+  background: var(--oracle-glass-hover);
+}
+
+.oracle-toggle-state {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--eu-muted);
+}
+
+.oracle-toggle-row[aria-pressed="true"] .oracle-toggle-state {
+  color: var(--eu-accent);
+}
+
+/* Floating Sector / Frame HUD inside viewport */
+.oracle-map-hud-tl {
+  position: fixed;
+  top: 70px;
+  left: 308px;
+  z-index: 12;
+  pointer-events: none;
+  padding: 8px 14px;
+  border-left: 3px solid var(--eu-accent);
+  transition: left 200ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.oracle-map-hud-tl.is-left-collapsed {
+  left: 16px;
+}
+
+.oracle-hud-kicker {
+  display: block;
+  font-family: var(--eva-mono), monospace;
+  font-size: 10.5px;
+  letter-spacing: 0.13em;
+  color: var(--eu-accent);
+  text-transform: uppercase;
+}
+
+.oracle-hud-time {
+  display: block;
+  font-family: var(--eva-mono), monospace;
+  font-size: 22px;
+  line-height: 1.1;
+  color: var(--eu-ink);
+  letter-spacing: 0.06em;
+  font-variant-numeric: tabular-nums;
+}
+
+.oracle-hud-date {
+  display: block;
+  font-family: var(--eva-mono), monospace;
+  font-size: 11px;
+  color: var(--eu-muted);
+  letter-spacing: 0.04em;
+}
+
+/* Top-right floating zoom controls */
+.oracle-map-hud-tr {
+  position: fixed;
+  top: 70px;
+  right: 348px;
+  z-index: 12;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  transition: right 200ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.oracle-map-hud-tr.is-right-collapsed {
+  right: 16px;
+}
+
+.oracle-zoom-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.oracle-zoom-badge {
+  padding: 3px 8px;
+  font-family: var(--eva-mono), monospace;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--eu-accent);
+}
+
+/* Hover probe pill centered at top of map */
+.oracle-hover-pill {
+  position: fixed;
+  top: 70px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 14;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 14px;
+  font-family: var(--eva-mono), monospace;
+  font-size: 12.5px;
+  color: var(--eu-ink);
+  white-space: nowrap;
+}
+
+.oracle-hover-swatch {
+  width: 12px;
+  height: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  flex-shrink: 0;
+}
+
+/* Status banner floating above timeline dock */
+.oracle-viewport-banner {
+  position: fixed;
+  bottom: 138px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 18;
+  pointer-events: none;
+  padding: 6px 14px;
+  font-family: var(--eva-mono), monospace;
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--eu-accent);
+}
+
+.oracle-viewport-banner.is-error {
+  border-color: var(--eu-alert);
+  color: var(--eu-alert);
+}
+
+/* Floating Bottom Timeline Dock (with integrated interactive color legend) */
+.oracle-timeline-dock {
+  position: fixed;
+  bottom: 12px;
+  left: 308px;
+  right: 348px;
+  z-index: 22;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  transition: left 200ms cubic-bezier(0.23, 1, 0.32, 1), right 200ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.oracle-timeline-dock.is-left-collapsed { left: 12px; }
+.oracle-timeline-dock.is-right-collapsed { right: 12px; }
+
+.oracle-legend-strip {
+  padding: 6px 12px 4px;
+  border-bottom: 1px solid var(--eu-border-soft);
+  background: rgba(0, 0, 0, 0.34);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.oracle-legend-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.oracle-legend-unit {
+  font-family: var(--eva-mono), monospace;
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  color: var(--eu-accent);
+  white-space: nowrap;
+  min-width: 68px;
+}
+
+.oracle-legend-swatches {
+  flex: 1;
+  display: flex;
+  height: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+}
+
+.oracle-legend-cell {
+  flex: 1;
+  height: 100%;
+  transition: transform 80ms ease;
+}
+
+.oracle-legend-cell.is-highlighted {
+  outline: 2px solid #ffffff;
+  z-index: 2;
+  transform: scaleY(1.5);
+}
+
+.oracle-legend-ticks {
+  display: flex;
+  justify-content: space-between;
+  padding-left: 78px;
+  font-family: var(--eva-mono), monospace;
+  font-size: 9.5px;
+  color: var(--eu-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.oracle-hazard-strip {
+  height: 4px;
+  width: 100%;
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--eu-accent) 0px,
+    var(--eu-accent) 8px,
+    rgba(0, 0, 0, 0.6) 8px,
+    rgba(0, 0, 0, 0.6) 16px
+  );
+  opacity: 0.85;
+}
+
+.oracle-timeline-body {
+  padding: 9px 12px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.oracle-timeline-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.oracle-transport {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.oracle-frame-readout {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-family: var(--eva-mono), monospace;
+}
+
+.oracle-frame-clock {
+  font-size: 21px;
+  color: var(--eu-accent);
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
+  text-shadow: var(--eu-glow);
+}
+
+.oracle-frame-date {
+  font-size: 11.5px;
+  color: var(--eu-ink);
+  letter-spacing: 0.04em;
+}
+
+.oracle-frame-idx {
+  font-size: 11px;
+  color: var(--eu-muted);
+}
+
+.oracle-scrubber {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 10px;
+  background: rgba(0, 0, 0, 0.55);
+  border: 1px solid var(--eu-border);
+  outline: none;
+  cursor: pointer;
+}
+
+.oracle-scrubber::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 20px;
+  background: var(--eu-accent);
+  border: 1px solid #060405;
+  box-shadow: var(--eu-glow);
+  cursor: ew-resize;
+}
+
+.oracle-scrubber::-moz-range-thumb {
+  width: 14px;
+  height: 20px;
+  border-radius: 0;
+  background: var(--eu-accent);
+  border: 1px solid #060405;
+  cursor: ew-resize;
+}
+
+.oracle-scrub-zone {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 3px 0;
+  cursor: ew-resize;
+}
+
+.oracle-tick-row {
+  display: flex;
+  gap: 2px;
+  height: 10px;
+}
+
+.oracle-tick {
+  flex: 1;
+  background: var(--eu-border-soft);
+  cursor: ew-resize;
+  transition: background 90ms ease, filter 90ms ease;
+}
+
+.oracle-tick:hover {
+  background: var(--eu-accent);
+  filter: brightness(1.15);
+}
+
+.oracle-tick-labels {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--eva-mono), monospace;
+  font-size: 10.5px;
+  color: var(--eu-muted);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.oracle-tick.is-loaded {
+  background: rgba(94, 227, 155, 0.42);
+}
+
+.oracle-tick.is-active {
+  background: var(--eu-accent);
+  box-shadow: var(--eu-glow);
+}
+
+/* Telemetry Drawer Specific Overrides for Readability */
+.oracle-magi-triad {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.oracle-magi-node {
+  border: 1px solid var(--eu-mint);
+  background: rgba(94, 227, 155, 0.08);
+  padding: 6px 4px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.oracle-magi-node[data-state="warn"] {
+  border-color: var(--eu-accent);
+  background: rgba(240, 135, 36, 0.12);
+}
+
+.oracle-magi-node[data-state="error"] {
+  border-color: var(--eu-alert);
+  background: rgba(227, 28, 24, 0.16);
+}
+
+.oracle-magi-code {
+  font-family: var(--eva-mono), monospace;
+  font-size: 9px;
+  color: var(--eu-muted);
+  letter-spacing: 0.04em;
+}
+
+.oracle-magi-name {
+  font-family: var(--eva-telop), sans-serif;
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--eu-ink);
+  letter-spacing: 0.06em;
+}
+
+.oracle-magi-verdict {
+  font-family: var(--eva-mono), monospace;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--eu-mint);
+  letter-spacing: 0.08em;
+}
+
+.oracle-magi-node[data-state="warn"] .oracle-magi-verdict { color: var(--eu-accent); }
+.oracle-magi-node[data-state="error"] .oracle-magi-verdict { color: var(--eu-alert); }
+
+/* Make EVA-UI sync stat tiles compact & crisp inside the floating drawer */
+.oracle-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.oracle-drawer-right .eu-sync-ro {
+  background: rgba(0, 0, 0, 0.36);
+  border: 1px solid var(--eu-border-soft);
+  padding: 7px 8px;
+}
+
+.oracle-drawer-right .eu-sync-ro-k {
+  font-size: 10px;
+}
+
+.oracle-drawer-right .eu-sync-ro-v b {
+  font-size: 20px;
+}
+
+.oracle-drawer-right .eu-sync-plate {
+  width: 100%;
+  justify-content: center;
+  text-align: center;
+  font-size: 13px;
+  padding: 6px 10px;
+}
+
+.oracle-drawer-right .eu-area-card {
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+
+.oracle-source-note {
+  font-family: var(--eva-mono), monospace;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--eu-muted);
+}
+
+.oracle-source-note a {
+  color: var(--eu-accent);
+  text-decoration: none;
+  border-bottom: 1px dotted var(--eu-accent);
+}
+
+.oracle-source-note a:hover {
+  color: var(--eu-ink);
+}
+
+.oracle-source-note code {
+  color: var(--eu-ink);
+  font-size: 10.5px;
+}
+
+@keyframes oracle-spin {
+  to { transform: rotate(360deg); }
+}
+
+.animate-spin {
+  animation: oracle-spin 900ms linear infinite;
+}
+
+/* Responsive adjustments */
+@media (max-width: 1220px) {
+  .oracle-clocks,
+  .oracle-seven-seg-box {
+    display: none;
+  }
+}
+
+@media (max-width: 980px) {
+  .oracle-drawer-left,
+  .oracle-drawer-right {
+    width: min(300px, calc(100vw - 24px));
+  }
+  .oracle-timeline-dock {
+    left: 12px !important;
+    right: 12px !important;
+  }
+  .oracle-map-hud-tl {
+    left: 16px !important;
+  }
+  .oracle-map-hud-tr {
+    right: 16px !important;
+  }
+  .oracle-hover-pill {
+    display: none;
+  }
+}
