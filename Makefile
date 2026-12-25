@@ -4,7 +4,7 @@ BACKEND_PORT ?= 3001
 BACKEND_HOST ?= 127.0.0.1
 BACKEND_URL ?= http://$(BACKEND_HOST):$(BACKEND_PORT)
 
-.PHONY: help install dev build typecheck test start clean
+.PHONY: help install dev build typecheck test check start clean
 
 help: ## Show available root targets
 	@echo "ORACLE Radar Console targets:"
@@ -30,6 +30,8 @@ typecheck: ## Run TypeScript checks across all components
 test: ## Run unit tests across all components
 	@$(MAKE) -C backend test
 	@$(MAKE) -C frontend test
+
+check: typecheck test build ## Run typecheck, unit tests, and production build
 
 start: ## Run built backend and frontend preview servers
 	@trap 'kill 0' INT TERM EXIT; \

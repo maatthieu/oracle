@@ -609,6 +609,15 @@
   color: var(--eu-accent);
 }
 
+.oracle-basemap-badge {
+  padding: 2px 7px;
+  font-family: var(--eva-mono), monospace;
+  font-size: 9.5px;
+  letter-spacing: 0.05em;
+  color: var(--eu-muted);
+  pointer-events: none;
+}
+
 /* Hover probe pill centered at top of map */
 .oracle-hover-pill {
   position: fixed;

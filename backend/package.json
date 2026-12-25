@@ -1,8 +1,22 @@
 {
   "name": "oracle-backend",
+  "description": "Standalone Node.js HTTP proxy for Meteociel France precipitation radar data",
   "private": true,
   "version": "2.0.0",
+  "license": "MIT",
   "type": "module",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/maatthieu/oracle.git",
+    "directory": "backend"
+  },
+  "bugs": {
+    "url": "https://github.com/maatthieu/oracle/issues"
+  },
+  "homepage": "https://github.com/maatthieu/oracle#readme",
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "build": "tsc -p tsconfig.json",

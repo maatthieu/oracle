@@ -6,9 +6,16 @@ import { RadarViewport, type CameraState } from "./components/RadarViewport";
 import { TimelineDock } from "./components/TimelineDock";
 import { TelemetryDrawer } from "./components/TelemetryDrawer";
 import { useI18n } from "./i18n/I18nContext";
+import { usePinnedPointHd } from "./hooks/usePinnedPointHd";
 import {
   SECTOR_PRESETS,
+  WORLD_SIZE,
+  extractStationsForFrame,
   fetchRadarItems,
+  fetchStations,
+  filterStationsInBounds,
+  findNearestStation,
+  frameTsToUnix,
   getCurrentParisHour,
   getMsUntilNextFiveMinuteSlot,
   getTodayParisDateStr,
@@ -16,11 +23,17 @@ import {
   type DureeOption,
   type FrameTelemetry,
   type LameType,
+  type PinnedPoint,
   type PrecipLayer,
   type ProbeReading,
   type RadarFrame,
   type SectorPreset,
+  type StationNetworkFilter,
+  type StationPeriodMode,
+  type StationsResponse,
+  type ViewportWorldBounds,
 } from "./lib/meteociel";
+import type { BasemapId } from "./lib/basemap";
 
 const FRANCE_DEFAULT = SECTOR_PRESETS[0];
 
@@ -44,17 +57,20 @@ export function App() {
 
   const [layer, setLayer] = useState<PrecipLayer>("radar");
   const [lame, setLame] = useState<LameType>("2");
+  const [basemap, setBasemap] = useState<BasemapId>("ign");
   const [nervDark, setNervDark] = useState(true);
   const [showFoudre, setShowFoudre] = useState(false);
   const [showCities, setShowCities] = useState(true);
-  const [showRoads, setShowRoads] = useState(false);
-  const [showRivers, setShowRivers] = useState(false);
-  const [showRelief, setShowRelief] = useState(true);
+  const [showStations, setShowStations] = useState(false);
+  const [stationMode, setStationMode] = useState<StationPeriodMode>(0);
+  const [stationNetwork, setStationNetwork] = useState<StationNetworkFilter>("all");
+  const [stationsRes, setStationsRes] = useState<StationsResponse | null>(null);
+  const [pinnedPoint, setPinnedPoint] = useState<PinnedPoint | null>(null);
+  const [showRelief, setShowRelief] = useState(false);
   const [showGrid, setShowGrid] = useState(true);
   const [autoRefresh, setAutoRefresh] = useState(true);
 
   const [frames, setFrames] = useState<RadarFrame[]>([]);
-  const [source, setSource] = useState("");
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isLoadingItems, setIsLoadingItems] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -71,7 +87,16 @@ export function App() {
 
   const [probe, setProbe] = useState<ProbeReading | null>(null);
   const [loadedFrameTs, setLoadedFrameTs] = useState<Set<string>>(() => new Set());
-  const [telemetryByTs, setTelemetryByTs] = useState<Record<string, FrameTelemetry>>({});
+  const [viewportBounds, setViewportBounds] = useState<ViewportWorldBounds>({
+    minX: 0,
+    maxX: WORLD_SIZE,
+    minY: 0,
+    maxY: WORLD_SIZE,
+  });
+  const [currentViewportTelemetry, setCurrentViewportTelemetry] = useState<FrameTelemetry | null>(
+    null,
+  );
+  const [viewportSeriesByTs, setViewportSeriesByTs] = useState<Record<string, FrameTelemetry>>({});
 
   const reqSeqRef = useRef(0);
 
@@ -100,8 +125,8 @@ export function App() {
         });
         if (seq !== reqSeqRef.current) return;
         setFrames(res.frames);
-        setSource(res.source);
-        setTelemetryByTs({});
+        setViewportSeriesByTs({});
+        setCurrentViewportTelemetry(null);
         setLoadedFrameTs(new Set());
         if (res.frames.length > 0) {
           setCurrentIndex(keepIndexAtEnd ? res.frames.length - 1 : 0);
@@ -186,17 +211,27 @@ export function App() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [frames.length, loadFrames]);
 
-  const handleFrameLoaded = useCallback((ts: string, telemetry?: FrameTelemetry) => {
+  const handleFrameLoaded = useCallback((ts: string) => {
     setLoadedFrameTs((prev) => {
       if (prev.has(ts)) return prev;
       const next = new Set(prev);
       next.add(ts);
       return next;
     });
-    if (telemetry) {
-      setTelemetryByTs((prev) => (prev[ts] ? prev : { ...prev, [ts]: telemetry }));
-    }
   }, []);
+
+  const handleViewportAnalytics = useCallback(
+    (payload: {
+      bounds: ViewportWorldBounds;
+      currentTelemetry: FrameTelemetry | null;
+      seriesByTs: Record<string, FrameTelemetry>;
+    }) => {
+      setViewportBounds(payload.bounds);
+      setCurrentViewportTelemetry(payload.currentTelemetry);
+      setViewportSeriesByTs(payload.seriesByTs);
+    },
+    [],
+  );
 
   const handleSelectSector = useCallback((sec: SectorPreset) => {
     playSfx("click");
@@ -213,10 +248,65 @@ export function App() {
     setActiveSectorId("");
   }, []);
 
-  const layerMask = useMemo(
-    () => `${showRelief ? "1" : "0"}${showRivers ? "1" : "0"}${showRoads ? "1" : "0"}`,
-    [showRelief, showRivers, showRoads],
+  // Fetch ground rain-gauge stations when enabled
+  useEffect(() => {
+    if (!showStations || frames.length === 0) {
+      setStationsRes(null);
+      return;
+    }
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      const firstTs = frameTsToUnix(frames[0].ts);
+      const data = await fetchStations({
+        zoom: Math.max(0, Math.min(3, Math.floor(camera.zoom + 0.35))),
+        offsetx: camera.offsetX,
+        offsety: camera.offsetY,
+        width: window.innerWidth,
+        height: window.innerHeight,
+        numEch: frames.length,
+        dateUnix: firstTs,
+        mode: stationMode,
+        signal: controller.signal,
+      });
+      if (!controller.signal.aborted && data) {
+        setStationsRes(data);
+      }
+    }, 220);
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+    };
+  }, [showStations, frames, stationMode, camera.offsetX, camera.offsetY, camera.zoom]);
+
+  const currentStations = useMemo(
+    () =>
+      showStations
+        ? extractStationsForFrame(stationsRes, currentIndex, stationNetwork)
+        : [],
+    [showStations, stationsRes, currentIndex, stationNetwork],
   );
+
+  const visibleStations = useMemo(
+    () =>
+      showStations ? filterStationsInBounds(currentStations, viewportBounds) : [],
+    [showStations, currentStations, viewportBounds],
+  );
+
+  const pinnedNearestStation = useMemo(
+    () =>
+      showStations && pinnedPoint
+        ? findNearestStation(pinnedPoint.lat, pinnedPoint.lon, visibleStations)
+        : null,
+    [showStations, pinnedPoint, visibleStations],
+  );
+
+  const pinnedHd = usePinnedPointHd({
+    pinnedPoint,
+    frames,
+    currentIndex,
+    layer,
+    lame,
+  });
 
   return (
     <EvaShell theme={theme} postProcessing={halation} className="oracle-shell">
@@ -226,10 +316,14 @@ export function App() {
         mode={mode}
         layer={layer}
         lame={lame}
+        basemap={basemap}
         nervDark={nervDark}
         showFoudre={showFoudre}
         showCities={showCities}
-        layerMask={layerMask}
+        showStations={showStations}
+        stations={visibleStations}
+        pinnedPoint={pinnedPoint}
+        showRelief={showRelief}
         showGrid={showGrid}
         theme={theme}
         camera={camera}
@@ -240,7 +334,13 @@ export function App() {
         onCameraChange={handleCameraChange}
         onResetView={() => handleSelectSector(FRANCE_DEFAULT)}
         onProbeChange={setProbe}
+        onPinPoint={(pt) => {
+          playSfx("confirm");
+          setPinnedPoint(pt);
+          if (pt) setRightOpen(true);
+        }}
         onFrameLoaded={handleFrameLoaded}
+        onViewportAnalytics={handleViewportAnalytics}
       />
 
       <TopTelemetryBar
@@ -284,11 +384,13 @@ export function App() {
         archiveHour={archiveHour}
         layer={layer}
         lame={lame}
+        basemap={basemap}
         nervDark={nervDark}
         showFoudre={showFoudre}
         showCities={showCities}
-        showRoads={showRoads}
-        showRivers={showRivers}
+        showStations={showStations}
+        stationMode={stationMode}
+        stationNetwork={stationNetwork}
         showRelief={showRelief}
         showGrid={showGrid}
         autoRefresh={autoRefresh}
@@ -318,6 +420,10 @@ export function App() {
           playSfx("click");
           setLame(lm);
         }}
+        onBasemapChange={(bm) => {
+          playSfx("click");
+          setBasemap(bm);
+        }}
         onToggleNervDark={() => {
           playSfx("click");
           setNervDark((v) => !v);
@@ -330,13 +436,17 @@ export function App() {
           playSfx("click");
           setShowCities((v) => !v);
         }}
-        onToggleRoads={() => {
+        onToggleStations={() => {
           playSfx("click");
-          setShowRoads((v) => !v);
+          setShowStations((v) => !v);
         }}
-        onToggleRivers={() => {
+        onStationModeChange={(sm) => {
           playSfx("click");
-          setShowRivers((v) => !v);
+          setStationMode(sm);
+        }}
+        onStationNetworkChange={(sn) => {
+          playSfx("click");
+          setStationNetwork(sn);
         }}
         onToggleRelief={() => {
           playSfx("click");
@@ -355,15 +465,27 @@ export function App() {
 
       <TelemetryDrawer
         open={rightOpen}
-        mode={mode}
-        source={source}
         layer={layer}
-        error={error}
-        isLoadingItems={isLoadingItems}
         frames={frames}
-        currentIndex={currentIndex}
+        viewportBounds={viewportBounds}
+        currentTelemetry={currentViewportTelemetry}
+        seriesByTs={viewportSeriesByTs}
         probe={probe}
-        telemetryByTs={telemetryByTs}
+        showStations={showStations}
+        showCities={showCities}
+        stationMode={stationMode}
+        visibleStations={visibleStations}
+        pinnedPoint={pinnedPoint}
+        pinnedNearestStation={pinnedNearestStation}
+        pinnedSample={pinnedHd.currentSample}
+        pinnedSeries={pinnedHd.series}
+        pinnedPeak={pinnedHd.peakValue}
+        pinnedEstAccumMm={pinnedHd.estimatedAccumMm}
+        pinnedLoading={pinnedHd.isLoading}
+        onUnpinPoint={() => {
+          playSfx("click");
+          setPinnedPoint(null);
+        }}
       />
 
       <TimelineDock

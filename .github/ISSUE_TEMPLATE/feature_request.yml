@@ -1,0 +1,50 @@
+name: Feature request
+description: Suggest a new capability or enhancement for ORACLE.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please describe your proposal in English. Note that user-facing UI changes must support both English and French (`en` / `fr`).
+
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - Frontend
+        - Backend
+        - Full stack (Frontend + Backend)
+        - Build / Makefile / install.sh
+        - Documentation
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem statement
+      description: What limitation or use case does this feature address?
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed solution
+      description: Describe how the feature should behave from a user and/or API perspective.
+    validations:
+      required: true
+
+  - type: textarea
+    id: ui_i18n
+    attributes:
+      label: UI & bilingual (EN / FR) impact
+      description: Mention any new labels, tooltips, or Evangelion UI components involved, and how they fit the icon-only vs. text-only rule.
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Describe any alternative approaches or workarounds you considered.

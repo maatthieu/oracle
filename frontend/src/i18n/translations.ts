@@ -29,12 +29,34 @@ export interface TranslationDict {
   panelPrecipitation: string;
   panelLayers: string;
   panelSectors: string;
-  panelMagi: string;
   panelProbe: string;
+  panelPinned: string;
   panelAnalysis: string;
   panelDistribution: string;
   panelEvolution: string;
+  panelVisibleGauges: string;
   panelSources: string;
+  viewportAreaLabel: string;
+  analysisMeanWet: string;
+  gaugesWetLabel: string;
+  gaugesMaxLabel: string;
+  gaugesMeanWetLabel: string;
+  gaugesTopLabel: string;
+  gaugesNoneVisible: string;
+  tooltipUnpin: string;
+  pinnedWindowPeak: string;
+  pinnedEstAccum: string;
+  pinnedHint: string;
+  pinnedLoading: string;
+  pinnedHdTag: string;
+  pinnedLocalChart: string;
+  probeGroundGauge: string;
+  probeBorderInterpolated: string;
+  toggleStations: string;
+  labelStationPeriod: string;
+  labelStationNetwork: string;
+  networkOfficial: string;
+  networkAll: string;
   modeLive: string;
   modeArchive: string;
   labelWindow: string;
@@ -51,23 +73,20 @@ export interface TranslationDict {
   toggleNervDark: string;
   toggleLightning: string;
   toggleCities: string;
-  toggleRoads: string;
-  toggleRivers: string;
   toggleRelief: string;
   toggleGrid: string;
+  labelBasemap: string;
+  basemapOpenTopo: string;
+  basemapIgn: string;
+  basemapOrtho: string;
+  basemapRadar: string;
+  creditOpenTopo: string;
+  creditIgn: string;
+  creditOrtho: string;
   stateOn: string;
   stateOff: string;
   stateNerv: string;
   stateRaw: string;
-  magiFeed: string;
-  magiRadar: string;
-  magiArchive: string;
-  magiOk: string;
-  magiSync: string;
-  magiErr: string;
-  magiInit: string;
-  magiActive: string;
-  magiStandby: string;
   probeIntensity: string;
   probeReflectivity: string;
   probeCoordinates: string;
@@ -166,12 +185,34 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     panelPrecipitation: "PRECIPITATION",
     panelLayers: "MAP LAYERS",
     panelSectors: "FRANCE SECTORS",
-    panelMagi: "MAGI DIAGNOSTICS",
     panelProbe: "CURSOR PROBE",
-    panelAnalysis: "FRANCE ANALYSIS",
+    panelPinned: "PINNED POINT HD",
+    panelAnalysis: "VIEWPORT ANALYSIS",
     panelDistribution: "INTENSITY DISTRIBUTION",
-    panelEvolution: "TEMPORAL EVOLUTION",
+    panelEvolution: "VIEWPORT EVOLUTION",
+    panelVisibleGauges: "VISIBLE GAUGES",
     panelSources: "SOURCES & SHORTCUTS",
+    viewportAreaLabel: "AREA",
+    analysisMeanWet: "MEAN WET",
+    gaugesWetLabel: "WET / TOTAL",
+    gaugesMaxLabel: "MAX GAUGE",
+    gaugesMeanWetLabel: "MEAN WET",
+    gaugesTopLabel: "TOP VISIBLE STATIONS",
+    gaugesNoneVisible: "No gauges inside current map extent.",
+    tooltipUnpin: "Unpin HD point",
+    pinnedWindowPeak: "WINDOW PEAK",
+    pinnedEstAccum: "EST. ACCUM.",
+    pinnedHint: "Click map to pin an HD (z4) point with local timeline.",
+    pinnedLoading: "Sampling HD z4 tiles...",
+    pinnedHdTag: "HD Z4",
+    pinnedLocalChart: "Local HD curve",
+    probeGroundGauge: "NEAREST GAUGE",
+    probeBorderInterpolated: "Border interpolated",
+    toggleStations: "Rain gauges",
+    labelStationPeriod: "Gauge window",
+    labelStationNetwork: "Gauge network",
+    networkOfficial: "OFFICIAL",
+    networkAll: "ALL",
     modeLive: "LIVE",
     modeArchive: "ARCHIVES",
     labelWindow: "Observation window",
@@ -188,23 +229,20 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     toggleNervDark: "NERV dark mode",
     toggleLightning: "Lightning strikes",
     toggleCities: "Cities overlay",
-    toggleRoads: "Major roads",
-    toggleRivers: "Rivers",
     toggleRelief: "Topographic relief",
     toggleGrid: "Coordinate grid",
+    labelBasemap: "Base map",
+    basemapOpenTopo: "OPENTOPO",
+    basemapIgn: "PLAN IGN",
+    basemapOrtho: "SATELLITE",
+    basemapRadar: "RADAR",
+    creditOpenTopo: "© OpenTopoMap · OSM",
+    creditIgn: "© IGN · Plan IGN v2",
+    creditOrtho: "© IGN · Orthophotos HD",
     stateOn: "ON",
     stateOff: "OFF",
     stateNerv: "NERV",
     stateRaw: "RAW",
-    magiFeed: "FEED",
-    magiRadar: "RADAR",
-    magiArchive: "ARCHIVE",
-    magiOk: "OK",
-    magiSync: "SYNC",
-    magiErr: "ERR",
-    magiInit: "INIT",
-    magiActive: "ACTIVE",
-    magiStandby: "STBY",
     probeIntensity: "INTENSITY",
     probeReflectivity: "REFLECTIVITY",
     probeCoordinates: "COORDINATES",
@@ -240,7 +278,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     bandExtreme: "EXT",
     chartCoverage: "Coverage %",
     chartHeavy: "Heavy %",
-    chartFooter: "Percentage of radar dome area",
+    chartFooter: "Percentage of current visible radar area",
     chartWaiting: "Analyzing frames...",
     hudLivePrefix: "LIVE // ",
     hudArchivePrefix: "ARCHIVE // ",
@@ -301,12 +339,34 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     panelPrecipitation: "PRÉCIPITATIONS",
     panelLayers: "CALQUES CARTE",
     panelSectors: "SECTEURS FRANCE",
-    panelMagi: "DIAGNOSTIC MAGI",
     panelProbe: "SONDE CURSEUR",
-    panelAnalysis: "ANALYSE FRANCE",
+    panelPinned: "POINT ÉPINGLÉ HD",
+    panelAnalysis: "ANALYSE EMPRISE",
     panelDistribution: "RÉPARTITION INTENSITÉ",
-    panelEvolution: "ÉVOLUTION TEMPORELLE",
+    panelEvolution: "ÉVOLUTION EMPRISE",
+    panelVisibleGauges: "PLUVIOMÈTRES EMPRISE",
     panelSources: "SOURCES & RACCOURCIS",
+    viewportAreaLabel: "SURFACE",
+    analysisMeanWet: "MOY. PLUIE",
+    gaugesWetLabel: "ACTIVES / TOTAL",
+    gaugesMaxLabel: "MAX RELEVÉ",
+    gaugesMeanWetLabel: "MOY. PLUIE",
+    gaugesTopLabel: "MAX STATIONS VISIBLES",
+    gaugesNoneVisible: "Aucune station dans l'emprise affichée.",
+    tooltipUnpin: "Désépingler le point HD",
+    pinnedWindowPeak: "PIC FENÊTRE",
+    pinnedEstAccum: "CUMUL EST.",
+    pinnedHint: "Cliquer sur la carte pour épingler un point HD (z4).",
+    pinnedLoading: "Échantillonnage tuiles HD z4...",
+    pinnedHdTag: "HD Z4",
+    pinnedLocalChart: "Courbe locale HD",
+    probeGroundGauge: "PLUVIO. PROCHE",
+    probeBorderInterpolated: "Interpolé hors bordure",
+    toggleStations: "Pluviomètres sol",
+    labelStationPeriod: "Période relevé",
+    labelStationNetwork: "Réseau stations",
+    networkOfficial: "OFFICIEL",
+    networkAll: "TOUTES",
     modeLive: "DIRECT",
     modeArchive: "ARCHIVES",
     labelWindow: "Fenêtre d'observation",
@@ -323,23 +383,20 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     toggleNervDark: "Mode sombre NERV",
     toggleLightning: "Impacts foudre",
     toggleCities: "Villes",
-    toggleRoads: "Routes principales",
-    toggleRivers: "Cours d'eau",
     toggleRelief: "Relief topographique",
     toggleGrid: "Grille coordonnées",
+    labelBasemap: "Fond de carte",
+    basemapOpenTopo: "OPENTOPO",
+    basemapIgn: "PLAN IGN",
+    basemapOrtho: "SATELLITE",
+    basemapRadar: "RADAR",
+    creditOpenTopo: "© OpenTopoMap · OSM",
+    creditIgn: "© IGN · Plan IGN v2",
+    creditOrtho: "© IGN · Orthophotos HD",
     stateOn: "ON",
     stateOff: "OFF",
     stateNerv: "NERV",
     stateRaw: "BRUT",
-    magiFeed: "FLUX",
-    magiRadar: "RADAR",
-    magiArchive: "ARCHIVE",
-    magiOk: "OK",
-    magiSync: "SYNC",
-    magiErr: "ERR",
-    magiInit: "INIT",
-    magiActive: "ACTIF",
-    magiStandby: "VEILLE",
     probeIntensity: "INTENSITÉ",
     probeReflectivity: "RÉFLECTIVITÉ",
     probeCoordinates: "COORDONNÉES",
@@ -375,7 +432,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     bandExtreme: "EXT",
     chartCoverage: "Couverture %",
     chartHeavy: "Fortes %",
-    chartFooter: "Part de la zone couverte par le radar",
+    chartFooter: "Part de la zone radar actuellement affichée",
     chartWaiting: "Analyse des images...",
     hudLivePrefix: "DIRECT // ",
     hudArchivePrefix: "ARCHIVE // ",

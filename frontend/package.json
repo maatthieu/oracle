@@ -1,8 +1,22 @@
 {
   "name": "oracle-frontend",
+  "description": "Full-bleed translucent France precipitation radar HUD built with React 19, Vite, and Evangelion UI",
   "private": true,
   "version": "2.0.0",
+  "license": "MIT",
   "type": "module",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/maatthieu/oracle.git",
+    "directory": "frontend"
+  },
+  "bugs": {
+    "url": "https://github.com/maatthieu/oracle/issues"
+  },
+  "homepage": "https://github.com/maatthieu/oracle#readme",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

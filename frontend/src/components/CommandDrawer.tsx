@@ -3,6 +3,7 @@ import {
   DUREE_OPTIONS,
   LAME_OPTIONS,
   SECTOR_PRESETS,
+  STATION_PERIOD_OPTIONS,
   getTodayParisDateStr,
   shiftParisDateHour,
   type DataMode,
@@ -10,7 +11,10 @@ import {
   type LameType,
   type PrecipLayer,
   type SectorPreset,
+  type StationNetworkFilter,
+  type StationPeriodMode,
 } from "../lib/meteociel";
+import type { BasemapId } from "../lib/basemap";
 
 interface CommandDrawerProps {
   open: boolean;
@@ -20,11 +24,13 @@ interface CommandDrawerProps {
   archiveHour: number;
   layer: PrecipLayer;
   lame: LameType;
+  basemap: BasemapId;
   nervDark: boolean;
   showFoudre: boolean;
   showCities: boolean;
-  showRoads: boolean;
-  showRivers: boolean;
+  showStations: boolean;
+  stationMode: StationPeriodMode;
+  stationNetwork: StationNetworkFilter;
   showRelief: boolean;
   showGrid: boolean;
   autoRefresh: boolean;
@@ -36,11 +42,13 @@ interface CommandDrawerProps {
   onApplyArchivePreset: (date: string, hour: number) => void;
   onLayerChange: (layer: PrecipLayer) => void;
   onLameChange: (lame: LameType) => void;
+  onBasemapChange: (basemap: BasemapId) => void;
   onToggleNervDark: () => void;
   onToggleFoudre: () => void;
   onToggleCities: () => void;
-  onToggleRoads: () => void;
-  onToggleRivers: () => void;
+  onToggleStations: () => void;
+  onStationModeChange: (mode: StationPeriodMode) => void;
+  onStationNetworkChange: (network: StationNetworkFilter) => void;
   onToggleRelief: () => void;
   onToggleGrid: () => void;
   onToggleAutoRefresh: () => void;
@@ -55,11 +63,13 @@ export function CommandDrawer({
   archiveHour,
   layer,
   lame,
+  basemap,
   nervDark,
   showFoudre,
   showCities,
-  showRoads,
-  showRivers,
+  showStations,
+  stationMode,
+  stationNetwork,
   showRelief,
   showGrid,
   autoRefresh,
@@ -71,11 +81,13 @@ export function CommandDrawer({
   onApplyArchivePreset,
   onLayerChange,
   onLameChange,
+  onBasemapChange,
   onToggleNervDark,
   onToggleFoudre,
   onToggleCities,
-  onToggleRoads,
-  onToggleRivers,
+  onToggleStations,
+  onStationModeChange,
+  onStationNetworkChange,
   onToggleRelief,
   onToggleGrid,
   onToggleAutoRefresh,
@@ -264,6 +276,43 @@ export function CommandDrawer({
       <section className="oracle-section">
         <div className="oracle-section-head">{t.panelLayers}</div>
         <div className="oracle-section-body">
+          <div>
+            <span className="oracle-field-label">{t.labelBasemap}</span>
+            <div className="oracle-grid-2">
+              <button
+                type="button"
+                className="oracle-btn"
+                aria-pressed={basemap === "ign"}
+                onClick={() => onBasemapChange("ign")}
+              >
+                {t.basemapIgn}
+              </button>
+              <button
+                type="button"
+                className="oracle-btn"
+                aria-pressed={basemap === "opentopo"}
+                onClick={() => onBasemapChange("opentopo")}
+              >
+                {t.basemapOpenTopo}
+              </button>
+              <button
+                type="button"
+                className="oracle-btn"
+                aria-pressed={basemap === "ortho"}
+                onClick={() => onBasemapChange("ortho")}
+              >
+                {t.basemapOrtho}
+              </button>
+              <button
+                type="button"
+                className="oracle-btn"
+                aria-pressed={basemap === "radar"}
+                onClick={() => onBasemapChange("radar")}
+              >
+                {t.basemapRadar}
+              </button>
+            </div>
+          </div>
           <button
             type="button"
             className="oracle-toggle-row"
@@ -285,29 +334,61 @@ export function CommandDrawer({
           <button
             type="button"
             className="oracle-toggle-row"
+            aria-pressed={showStations}
+            onClick={onToggleStations}
+          >
+            <span>{t.toggleStations}</span>
+            <span className="oracle-toggle-state">{showStations ? t.stateOn : t.stateOff}</span>
+          </button>
+          {showStations && (
+            <div className="eu-stack-xs" style={{ paddingLeft: 6, borderLeft: "2px solid var(--eu-border-soft)" }}>
+              <div>
+                <span className="oracle-field-label">{t.labelStationPeriod}</span>
+                <div className="oracle-grid-4">
+                  {STATION_PERIOD_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.mode}
+                      type="button"
+                      className="oracle-btn"
+                      aria-pressed={stationMode === opt.mode}
+                      onClick={() => onStationModeChange(opt.mode)}
+                    >
+                      {opt.short}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <span className="oracle-field-label">{t.labelStationNetwork}</span>
+                <div className="oracle-grid-2">
+                  <button
+                    type="button"
+                    className="oracle-btn"
+                    aria-pressed={stationNetwork === "official"}
+                    onClick={() => onStationNetworkChange("official")}
+                  >
+                    {t.networkOfficial}
+                  </button>
+                  <button
+                    type="button"
+                    className="oracle-btn"
+                    aria-pressed={stationNetwork === "all"}
+                    onClick={() => onStationNetworkChange("all")}
+                  >
+                    {t.networkAll}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+          <button
+            type="button"
+            className="oracle-toggle-row"
             aria-pressed={showCities}
             onClick={onToggleCities}
           >
             <span>{t.toggleCities}</span>
             <span className="oracle-toggle-state">{showCities ? t.stateOn : t.stateOff}</span>
-          </button>
-          <button
-            type="button"
-            className="oracle-toggle-row"
-            aria-pressed={showRoads}
-            onClick={onToggleRoads}
-          >
-            <span>{t.toggleRoads}</span>
-            <span className="oracle-toggle-state">{showRoads ? t.stateOn : t.stateOff}</span>
-          </button>
-          <button
-            type="button"
-            className="oracle-toggle-row"
-            aria-pressed={showRivers}
-            onClick={onToggleRivers}
-          >
-            <span>{t.toggleRivers}</span>
-            <span className="oracle-toggle-state">{showRivers ? t.stateOn : t.stateOff}</span>
           </button>
           <button
             type="button"
@@ -352,6 +433,28 @@ export function CommandDrawer({
           </div>
         </div>
       </section>
+
+      <div className="oracle-source-note" style={{ padding: "2px 4px", fontSize: 10 }}>
+        <a
+          href="https://www.meteociel.fr/observations-meteo/radarzoom.php"
+          target="_blank"
+          rel="noreferrer"
+        >
+          meteociel.fr
+        </a>
+        {" · "}
+        <a href="https://opentopomap.org" target="_blank" rel="noreferrer">
+          OpenTopoMap
+        </a>
+        {" · "}
+        <a href="https://geoservices.ign.fr" target="_blank" rel="noreferrer">
+          IGN
+        </a>
+        {" · "}
+        <a href="https://www.ff.bio/ui/evangelion" target="_blank" rel="noreferrer">
+          ff.bio/ui/evangelion
+        </a>
+      </div>
     </aside>
   );
 }

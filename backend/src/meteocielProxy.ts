@@ -5,6 +5,16 @@ const UPSTREAM_HEADERS = {
   Referer: "https://www.meteociel.fr/observations-meteo/radarzoom.php",
 };
 
+const BASEMAP_HEADERS = {
+  "User-Agent": "ORACLE-France-Radar/2.0 (+https://github.com/maatthieu/oracle)",
+};
+
+const BASEMAP_PROVIDER_CONFIG: Record<string, { minZoom: number; maxZoom: number }> = {
+  ign: { minZoom: 4, maxZoom: 18 },
+  ortho: { minZoom: 4, maxZoom: 18 },
+  opentopo: { minZoom: 4, maxZoom: 17 },
+};
+
 export const LAME_PREFIX_MAP: Record<string, string> = {
   "1": "",
   "2": "24h_",
@@ -16,7 +26,7 @@ export const LAME_PREFIX_MAP: Record<string, string> = {
 };
 
 const VALID_DUREES = new Set(["0.5", "1", "2", "3", "4"]);
-const VALID_KINDS = new Set(["radar", "snow", "lame", "foudre", "roads"]);
+const VALID_KINDS = new Set(["radar", "snow", "lame", "foudre", "relief"]);
 
 interface CacheEntry<T> {
   value: T;
@@ -68,11 +78,17 @@ export interface RadarFrameDTO {
 
 const jsonCache = new LruCache<{ status: number; body: string }>(200);
 const tileCache = new LruCache<{ contentType: string; buf: Buffer }>(1200);
+const basemapTileCache = new LruCache<{ contentType: string; buf: Buffer }>(4000);
 
-export function getCacheStats(): { jsonEntries: number; tileEntries: number } {
+export function getCacheStats(): {
+  jsonEntries: number;
+  tileEntries: number;
+  basemapTileEntries: number;
+} {
   return {
     jsonEntries: jsonCache.size,
     tileEntries: tileCache.size,
+    basemapTileEntries: basemapTileCache.size,
   };
 }
 
@@ -231,7 +247,6 @@ export function buildUpstreamTileUrl(params: {
   datePath?: string;
   ts?: string;
   lame?: string;
-  layer?: string;
 }): { url: string; ttlMs: number } | { error: string } {
   if (!VALID_KINDS.has(params.kind)) {
     return { error: "Invalid tile kind" };
@@ -245,13 +260,9 @@ export function buildUpstreamTileUrl(params: {
     return { error: "Tile out of grid bounds" };
   }
 
-  if (params.kind === "roads") {
-    const layer = params.layer || "111";
-    if (!/^[01]{3}$/.test(layer)) {
-      return { error: "Invalid layer bitmask" };
-    }
+  if (params.kind === "relief") {
     return {
-      url: `https://modeles14.meteociel.fr/test/arometiles/roads/${layer}_${z}_${x}_${y}.png`,
+      url: `https://modeles14.meteociel.fr/test/arometiles/roads/100_${z}_${x}_${y}.png`,
       ttlMs: 24 * 60 * 60 * 1000,
     };
   }
@@ -483,6 +494,92 @@ async function handleCities(url: URL, res: ServerResponse): Promise<void> {
   }
 }
 
+const VALID_STATION_MODES = new Set([0, 1, 2, 3]);
+
+export function buildUpstreamStationsUrl(params: {
+  zoom: number;
+  offsetx: number;
+  offsety: number;
+  width: number;
+  height: number;
+  numEch: number;
+  date: number;
+  mode: number;
+}): { url: string; cacheKey: string } | { error: string } {
+  const { zoom, offsetx, offsety, width, height, numEch, date, mode } = params;
+  if (!Number.isInteger(zoom) || zoom < 0 || zoom > 3) {
+    return { error: "Invalid station zoom level" };
+  }
+  if (![offsetx, offsety, width, height].every(Number.isFinite)) {
+    return { error: "Invalid station viewport parameters" };
+  }
+  if (!Number.isInteger(numEch) || numEch < 1 || numEch > 60) {
+    return { error: "Invalid station frame count" };
+  }
+  if (!Number.isFinite(date) || date < 1577836800) {
+    return { error: "Invalid station timestamp" };
+  }
+  if (!VALID_STATION_MODES.has(mode)) {
+    return { error: "Invalid station accumulation mode" };
+  }
+
+  const rx = Math.round(offsetx / 128) * 128;
+  const ry = Math.round(offsety / 128) * 128;
+  const rw = Math.max(512, Math.min(4096, Math.round(width / 128) * 128));
+  const rh = Math.max(512, Math.min(4096, Math.round(height / 128) * 128));
+  const unixDate = Math.floor(date);
+
+  const url = `https://modeles14.meteociel.fr/radar/tiles/getdata.php?zoom=${zoom}&offsetx=${rx}&offsety=${ry}&width=${rw}&height=${rh}&numEch=${numEch}&date=${unixDate}&mode=${mode}&archiveheure=0`;
+  const cacheKey = `stations:${zoom}:${rx}:${ry}:${rw}:${rh}:${numEch}:${unixDate}:${mode}`;
+  return { url, cacheKey };
+}
+
+async function handleStations(url: URL, res: ServerResponse): Promise<void> {
+  const result = buildUpstreamStationsUrl({
+    zoom: Number(url.searchParams.get("zoom") ?? "0"),
+    offsetx: Number(url.searchParams.get("offsetx") ?? "6144"),
+    offsety: Number(url.searchParams.get("offsety") ?? "6144"),
+    width: Number(url.searchParams.get("width") ?? "1200"),
+    height: Number(url.searchParams.get("height") ?? "800"),
+    numEch: Number(url.searchParams.get("numEch") ?? "12"),
+    date: Number(url.searchParams.get("date") ?? "0"),
+    mode: Number(url.searchParams.get("mode") ?? "0"),
+  });
+
+  if ("error" in result) {
+    sendJson(res, 400, { error: result.error }, 5);
+    return;
+  }
+
+  const cached = jsonCache.get(result.cacheKey);
+  if (cached) {
+    res.statusCode = 200;
+    res.setHeader("Content-Type", "application/json; charset=utf-8");
+    res.setHeader("Cache-Control", "public, max-age=180");
+    res.end(cached.body);
+    return;
+  }
+
+  try {
+    const response = await fetch(result.url, {
+      headers: UPSTREAM_HEADERS,
+      signal: AbortSignal.timeout(12000),
+    });
+    if (!response.ok) {
+      sendJson(res, 502, { error: `Meteociel getdata HTTP ${response.status}` }, 10);
+      return;
+    }
+    const text = await response.text();
+    jsonCache.set(result.cacheKey, { status: 200, body: text }, 3 * 60 * 1000);
+    res.statusCode = 200;
+    res.setHeader("Content-Type", "application/json; charset=utf-8");
+    res.setHeader("Cache-Control", "public, max-age=180");
+    res.end(text);
+  } catch (err) {
+    sendJson(res, 502, { error: `Stations fetch error: ${(err as Error).message}` }, 5);
+  }
+}
+
 async function handleTile(url: URL, res: ServerResponse): Promise<void> {
   const result = buildUpstreamTileUrl({
     kind: url.searchParams.get("kind") || "",
@@ -492,7 +589,6 @@ async function handleTile(url: URL, res: ServerResponse): Promise<void> {
     datePath: url.searchParams.get("datePath") || undefined,
     ts: url.searchParams.get("ts") || undefined,
     lame: url.searchParams.get("lame") || undefined,
-    layer: url.searchParams.get("layer") || undefined,
   });
 
   if ("error" in result) {
@@ -535,6 +631,99 @@ async function handleTile(url: URL, res: ServerResponse): Promise<void> {
   }
 }
 
+export function buildBasemapTileUrl(params: {
+  provider: string;
+  z: number;
+  x: number;
+  y: number;
+}): { url: string; ttlMs: number } | { error: string } {
+  const cfg = BASEMAP_PROVIDER_CONFIG[params.provider];
+  if (!cfg) {
+    return { error: "Invalid basemap provider" };
+  }
+  const { z, x, y } = params;
+  if (
+    !Number.isInteger(z) ||
+    z < cfg.minZoom ||
+    z > cfg.maxZoom ||
+    !Number.isInteger(x) ||
+    !Number.isInteger(y)
+  ) {
+    return { error: "Invalid basemap tile coordinates" };
+  }
+  const maxTile = (1 << z) - 1;
+  if (x < 0 || x > maxTile || y < 0 || y > maxTile) {
+    return { error: "Basemap tile out of grid bounds" };
+  }
+
+  const ttlMs = 24 * 60 * 60 * 1000;
+  if (params.provider === "opentopo") {
+    const sub = ["a", "b", "c"][(x + y) % 3];
+    return {
+      url: `https://${sub}.tile.opentopomap.org/${z}/${x}/${y}.png`,
+      ttlMs,
+    };
+  }
+  if (params.provider === "ortho") {
+    return {
+      url: `https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&STYLE=normal&FORMAT=image/jpeg&TILEMATRIXSET=PM&TILEMATRIX=${z}&TILEROW=${y}&TILECOL=${x}`,
+      ttlMs,
+    };
+  }
+  return {
+    url: `https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2&STYLE=normal&FORMAT=image/png&TILEMATRIXSET=PM&TILEMATRIX=${z}&TILEROW=${y}&TILECOL=${x}`,
+    ttlMs,
+  };
+}
+
+async function handleBasemapTile(url: URL, res: ServerResponse): Promise<void> {
+  const result = buildBasemapTileUrl({
+    provider: url.searchParams.get("provider") || "",
+    z: Number(url.searchParams.get("z")),
+    x: Number(url.searchParams.get("x")),
+    y: Number(url.searchParams.get("y")),
+  });
+
+  if ("error" in result) {
+    sendJson(res, 400, { error: result.error }, 5);
+    return;
+  }
+
+  const cached = basemapTileCache.get(result.url);
+  if (cached) {
+    res.statusCode = 200;
+    res.setHeader("Content-Type", cached.contentType);
+    res.setHeader("Cache-Control", `public, max-age=${Math.floor(result.ttlMs / 1000)}`);
+    res.end(cached.buf);
+    return;
+  }
+
+  try {
+    const response = await fetch(result.url, {
+      headers: BASEMAP_HEADERS,
+      signal: AbortSignal.timeout(12000),
+    });
+    if (!response.ok) {
+      res.statusCode = response.status === 404 || response.status === 204 ? 404 : 502;
+      res.setHeader("Content-Type", "text/plain; charset=utf-8");
+      res.end(`Upstream HTTP ${response.status}`);
+      return;
+    }
+    const arrBuf = await response.arrayBuffer();
+    const buf = Buffer.from(arrBuf);
+    const contentType = response.headers.get("content-type") || "image/png";
+    basemapTileCache.set(result.url, { contentType, buf }, result.ttlMs);
+    res.statusCode = 200;
+    res.setHeader("Content-Type", contentType);
+    res.setHeader("Cache-Control", `public, max-age=${Math.floor(result.ttlMs / 1000)}`);
+    res.end(buf);
+  } catch (err) {
+    res.statusCode = 502;
+    res.setHeader("Content-Type", "text/plain; charset=utf-8");
+    res.end(`Basemap proxy error: ${(err as Error).message}`);
+  }
+}
+
 export function handleApiRequest(req: IncomingMessage, res: ServerResponse): void {
   const rawUrl = req.url || "/";
   const url = new URL(rawUrl, "http://localhost");
@@ -572,8 +761,16 @@ export function handleApiRequest(req: IncomingMessage, res: ServerResponse): voi
     void handleCities(url, res);
     return;
   }
+  if (pathname === "/api/meteociel/stations") {
+    void handleStations(url, res);
+    return;
+  }
   if (pathname === "/api/meteociel/tile") {
     void handleTile(url, res);
+    return;
+  }
+  if (pathname === "/api/basemap/tile") {
+    void handleBasemapTile(url, res);
     return;
   }
 

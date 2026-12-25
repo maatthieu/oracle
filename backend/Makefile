@@ -3,7 +3,7 @@
 PORT ?= 3001
 HOST ?= 127.0.0.1
 
-.PHONY: help install dev build typecheck test start clean
+.PHONY: help install dev build typecheck test check start clean
 
 help: ## Show available backend targets
 	@echo "ORACLE Backend targets:"
@@ -23,6 +23,8 @@ typecheck: ## Run TypeScript type checking
 
 test: ## Run backend unit tests
 	@npm test
+
+check: typecheck test build ## Run typecheck, unit tests, and production build
 
 start: ## Start compiled backend production server
 	@PORT=$(PORT) HOST=$(HOST) npm start

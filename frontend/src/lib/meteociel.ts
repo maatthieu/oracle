@@ -66,6 +66,46 @@ export type CategoryCode =
   | "intense"
   | "extreme";
 
+export type StationPeriodMode = 0 | 1 | 2 | 3; // 0=since 06Z, 1=3h, 2=12h, 3=24h
+export type StationNetworkFilter = "official" | "all";
+
+export interface StationMeta {
+  n: string; // station name
+  a: number; // altitude in meters
+  t: number; // 1=primary official, 2=secondary official, 3=amateur StatIC
+  x: number; // [0..768]
+  y: number; // [0..768]
+}
+
+export interface StationPoint {
+  id: string;
+  name: string;
+  altitudeM: number;
+  type: number;
+  x: number; // [0..768]
+  y: number; // [0..768]
+  valueMm: number;
+}
+
+export interface StationsResponse {
+  data: Array<{ ech: number; data: Record<string, { v: string }> }>;
+  meta: Record<string, StationMeta>;
+}
+
+export interface NearestStationInfo {
+  station: StationPoint;
+  distKm: number;
+}
+
+export interface PinnedPoint {
+  worldX: number;
+  worldY: number;
+  lat: number;
+  lon: number;
+  nearestCity: string | null;
+  nearestDistKm: number | null;
+}
+
 export interface ProbeReading {
   lat: number;
   lon: number;
@@ -73,6 +113,7 @@ export interface ProbeReading {
   worldY: number;
   nearestCity: string | null;
   nearestDistKm: number | null;
+  nearestStation: NearestStationInfo | null;
   insideCoverage: boolean;
   hasEcho: boolean;
   value: number | null;
@@ -82,6 +123,7 @@ export interface ProbeReading {
   precipKind: "rain" | "snow" | "lame" | "none";
   colorHex: string | null;
   binIndex: number;
+  sampledFromNeighbor?: boolean;
 }
 
 export interface IntensityBand {
@@ -92,10 +134,35 @@ export interface IntensityBand {
 
 export type AlertLevel = "NOMINAL" | "WATCH" | "WARNING" | "CRITICAL";
 
+export interface ViewportWorldBounds {
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+}
+
+export interface ViewportGeoSummary {
+  latMin: number;
+  latMax: number;
+  lonMin: number;
+  lonMax: number;
+  areaKm2: number;
+}
+
+export interface VisibleStationsSummary {
+  totalCount: number;
+  wetCount: number;
+  maxStation: StationPoint | null;
+  meanWetMm: number;
+  topStations: StationPoint[];
+}
+
 export interface FrameTelemetry {
   ts: string;
   wetRatio: number; // 0..100 %
   heavyRatio: number; // 0..100 %
+  meanWetValue: number;
+  insidePixels: number;
   peakValue: number;
   peakDbz: number | null;
   peakColor: string | null;
@@ -107,6 +174,7 @@ export interface FrameTelemetry {
 export const WORLD_SIZE = 12288; // 16 * 768
 export const TILE_PX = 768;
 export const MAX_ZOOM_LEVEL = 4;
+export const MAX_CAMERA_ZOOM = 11;
 
 export const LAME_OPTIONS: { id: LameType; short: string }[] = [
   { id: "5", short: "5M" },
@@ -459,22 +527,19 @@ export function classifyRadarPixel(
 }
 
 export function buildTileUrl(params: {
-  kind: "radar" | "snow" | "lame" | "foudre" | "roads";
+  kind: "radar" | "snow" | "lame" | "foudre" | "relief";
   z: number;
   x: number;
   y: number;
   frame?: RadarFrame;
   lame?: LameType;
-  layer?: string;
 }): string {
   const sp = new URLSearchParams();
   sp.set("kind", params.kind);
   sp.set("z", String(params.z));
   sp.set("x", String(params.x));
   sp.set("y", String(params.y));
-  if (params.kind === "roads") {
-    sp.set("layer", params.layer || "111");
-  } else if (params.frame) {
+  if (params.kind !== "relief" && params.frame) {
     sp.set("datePath", params.frame.datePath);
     sp.set("ts", params.frame.ts);
     if (params.kind === "lame") {
@@ -508,6 +573,163 @@ export async function fetchRadarItems(opts: {
     throw new Error(err.error || `Failed to load radar frames (HTTP ${res.status})`);
   }
   return (await res.json()) as ItemsResponse;
+}
+
+export const STATION_PERIOD_OPTIONS: { mode: StationPeriodMode; short: string }[] = [
+  { mode: 0, short: "06Z" },
+  { mode: 1, short: "3H" },
+  { mode: 2, short: "12H" },
+  { mode: 3, short: "24H" },
+];
+
+export function frameTsToUnix(ts: string): number {
+  if (!/^\d{12}$/.test(ts)) return 0;
+  const y = Number(ts.slice(0, 4));
+  const m = Number(ts.slice(4, 6));
+  const d = Number(ts.slice(6, 8));
+  const h = Number(ts.slice(8, 10));
+  const mi = Number(ts.slice(10, 12));
+  return Math.floor(Date.UTC(y, m - 1, d, h, mi, 0) / 1000);
+}
+
+export function getAccumulationColor(mm: number): string {
+  for (let i = KEY_COLORS_LAME.length - 1; i >= 0; i--) {
+    if (mm >= KEY_COLORS_LAME[i].value) return KEY_COLORS_LAME[i].hex;
+  }
+  return "#7b8494";
+}
+
+export async function fetchStations(params: {
+  zoom: number;
+  offsetx: number;
+  offsety: number;
+  width: number;
+  height: number;
+  numEch: number;
+  dateUnix: number;
+  mode: StationPeriodMode;
+  signal?: AbortSignal;
+}): Promise<StationsResponse | null> {
+  if (!params.dateUnix || params.dateUnix < 1577836800) return null;
+  const sp = new URLSearchParams({
+    zoom: String(Math.max(0, Math.min(3, Math.floor(params.zoom)))),
+    offsetx: String(Math.round(params.offsetx)),
+    offsety: String(Math.round(params.offsety)),
+    width: String(Math.round(params.width)),
+    height: String(Math.round(params.height)),
+    numEch: String(Math.max(1, Math.min(60, Math.floor(params.numEch)))),
+    date: String(Math.floor(params.dateUnix)),
+    mode: String(params.mode),
+  });
+  const res = await fetch(`/api/meteociel/stations?${sp.toString()}`, { signal: params.signal });
+  if (!res.ok) return null;
+  const data = (await res.json()) as unknown;
+  if (!data || typeof data !== "object") return null;
+  const typed = data as StationsResponse;
+  if (!Array.isArray(typed.data) || !typed.meta || typeof typed.meta !== "object") return null;
+  return typed;
+}
+
+export function extractStationsForFrame(
+  res: StationsResponse | null,
+  echIndex: number,
+  network: StationNetworkFilter,
+): StationPoint[] {
+  if (!res || !res.meta) return [];
+  const frameBucket = res.data.find((d) => d.ech === echIndex) || res.data[res.data.length - 1];
+  if (!frameBucket || !frameBucket.data) return [];
+
+  const points: StationPoint[] = [];
+  for (const [id, entry] of Object.entries(frameBucket.data)) {
+    const meta = res.meta[id];
+    if (!meta) continue;
+    if (network === "official" && meta.t > 2) continue;
+    const val = parseFloat(entry.v);
+    if (!Number.isFinite(val) || val < 0 || val > 250) continue; // drop corrupted spikes (e.g. >250mm glitch)
+    points.push({
+      id,
+      name: meta.n,
+      altitudeM: meta.a,
+      type: meta.t,
+      x: meta.x,
+      y: meta.y,
+      valueMm: val,
+    });
+  }
+  return points;
+}
+
+export function findNearestStation(
+  lat: number,
+  lon: number,
+  stations: StationPoint[],
+): NearestStationInfo | null {
+  let best: StationPoint | null = null;
+  let bestDist = Infinity;
+  for (const st of stations) {
+    const stCoord = worldToLatLon(st.x * 16, st.y * 16);
+    const dist = haversineKm(lat, lon, stCoord.lat, stCoord.lon);
+    if (dist < bestDist) {
+      bestDist = dist;
+      best = st;
+    }
+  }
+  return best ? { station: best, distKm: bestDist } : null;
+}
+
+export function computeViewportGeoSummary(bounds: ViewportWorldBounds): ViewportGeoSummary {
+  const nw = worldToLatLon(bounds.minX, bounds.minY);
+  const ne = worldToLatLon(bounds.maxX, bounds.minY);
+  const sw = worldToLatLon(bounds.minX, bounds.maxY);
+  const se = worldToLatLon(bounds.maxX, bounds.maxY);
+  const latMin = Math.min(nw.lat, ne.lat, sw.lat, se.lat);
+  const latMax = Math.max(nw.lat, ne.lat, sw.lat, se.lat);
+  const lonMin = Math.min(nw.lon, ne.lon, sw.lon, se.lon);
+  const lonMax = Math.max(nw.lon, ne.lon, sw.lon, se.lon);
+  const midLat = (latMin + latMax) / 2;
+  const midLon = (lonMin + lonMax) / 2;
+  const widthKm = haversineKm(midLat, lonMin, midLat, lonMax);
+  const heightKm = haversineKm(latMin, midLon, latMax, midLon);
+  return {
+    latMin,
+    latMax,
+    lonMin,
+    lonMax,
+    areaKm2: Math.max(0, widthKm * heightKm),
+  };
+}
+
+export function filterStationsInBounds(
+  stations: StationPoint[],
+  bounds: ViewportWorldBounds,
+): StationPoint[] {
+  return stations.filter((st) => {
+    const wx = st.x * 16;
+    const wy = st.y * 16;
+    return wx >= bounds.minX && wx <= bounds.maxX && wy >= bounds.minY && wy <= bounds.maxY;
+  });
+}
+
+export function summarizeVisibleStations(stations: StationPoint[]): VisibleStationsSummary {
+  if (stations.length === 0) {
+    return {
+      totalCount: 0,
+      wetCount: 0,
+      maxStation: null,
+      meanWetMm: 0,
+      topStations: [],
+    };
+  }
+  const wet = stations.filter((s) => s.valueMm > 0);
+  const sumWet = wet.reduce((acc, s) => acc + s.valueMm, 0);
+  const sortedWet = [...wet].sort((a, b) => b.valueMm - a.valueMm);
+  return {
+    totalCount: stations.length,
+    wetCount: wet.length,
+    maxStation: sortedWet[0] || stations[0] || null,
+    meanWetMm: wet.length > 0 ? sumWet / wet.length : 0,
+    topStations: sortedWet.slice(0, 3),
+  };
 }
 
 export async function fetchCities(params: {

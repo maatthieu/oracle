@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Documentation
+    url: https://github.com/maatthieu/oracle#readme
+    about: Read setup instructions, architecture, and troubleshooting in the README.
+  - name: Security Policy
+    url: https://github.com/maatthieu/oracle/security/policy
+    about: Report security vulnerabilities privately instead of opening a public issue.

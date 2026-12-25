@@ -1,0 +1,75 @@
+name: Bug report
+description: Report a defect in the ORACLE radar console or backend proxy.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting an issue! Please check existing issues first and provide enough detail to reproduce the bug.
+
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - Frontend
+        - Backend
+        - Build / Makefile / install.sh
+        - Documentation
+    validations:
+      required: true
+
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Radar mode
+      options:
+        - Live
+        - Archive
+        - Rain / Snow
+        - Accumulations
+        - Stations / Telemetry
+        - N/A
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Summary and steps to reproduce
+      description: Describe the bug clearly and list the exact steps to reproduce it.
+      placeholder: |
+        1. Start with `make dev`
+        2. Select mode ...
+        3. Hover/click ...
+        4. Observe error ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs. actual behavior
+      description: Explain what you expected to happen and what actually happened.
+    validations:
+      required: true
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      placeholder: |
+        - OS:
+        - Browser:
+        - Node.js version:
+        - UI theme / language (EN/FR):
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots
+      description: Paste any relevant console output, API responses, or screenshots.
+      render: shell

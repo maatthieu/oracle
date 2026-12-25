@@ -21,7 +21,7 @@ check_cmd npm "Install npm (bundled with Node.js)."
 
 NODE_MAJOR="$(node -p 'process.versions.node.split(".")[0]')"
 if [ "$NODE_MAJOR" -lt 20 ]; then
-  echo "[ERROR] Node.js >= 20 is required (found v$(node -v))." >&2
+  echo "[ERROR] Node.js >= 20 is required (found $(node -v))." >&2
   exit 1
 fi
 

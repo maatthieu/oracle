@@ -2,7 +2,7 @@
 
 BACKEND_URL ?= http://127.0.0.1:3001
 
-.PHONY: help install dev build typecheck test start clean
+.PHONY: help install dev build typecheck test check start clean
 
 help: ## Show available frontend targets
 	@echo "ORACLE Frontend targets:"
@@ -22,6 +22,8 @@ typecheck: ## Run TypeScript type checking
 
 test: ## Run frontend unit tests
 	@npm test
+
+check: typecheck test build ## Run typecheck, unit tests, and production build
 
 start: ## Preview production build (port 4173)
 	@BACKEND_URL=$(BACKEND_URL) npm run preview
