@@ -25,7 +25,7 @@
     "start": "node dist/server.js"
   },
   "devDependencies": {
-    "@types/node": "^22.15.0",
+    "@types/node": "^26.6.12",
     "tsx": "^4.19.4",
     "typescript": "^5.8.3"
   }
